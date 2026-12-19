@@ -76,8 +76,9 @@ GNOME Disks is the reference for features and layout (behavior only, no code or 
 
 pc-disksd reads all of `/proc/self/mountinfo` and finds the partition the system starts from the way
 pc-installd does (`find_install_partition`): the device of `/`; when `/` is an overlay (patches, add-ons), the
-device of `/data`, which lives in the same install folder; through a loop device to its backing partition
-(`LOOP_GET_STATUS64`). That partition, and every partition mounted at one of Android's own mount points (`/`,
+device of `/data`, which lives in the same install folder; in a live session with add-ons from its stick (`/` an
+overlay, `/data` in RAM) the loop device whose `loop/backing_file` ends in `/system.img`; through a loop device to its
+backing partition (`LOOP_GET_STATUS64`). That partition, and every partition mounted at one of Android's own mount points (`/`,
 `/data`, `/metadata`, `/system*`, `/vendor`, `/product`, `/odm`, `/apex`, `/mnt/vendor`...), is never
 formatted, relabeled, deleted or unmounted: the daemon answers `protected` whatever the app asks, and the app
 greys those actions out with a lock. A new table is refused on the disk that holds the system; new partitions

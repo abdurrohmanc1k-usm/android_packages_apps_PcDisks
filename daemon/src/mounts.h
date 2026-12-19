@@ -1,7 +1,8 @@
 /*
  * What is mounted where (all of /proc/self/mountinfo), and which partition holds the running install:
  * pc-init loop-mounts system.img from it (or binds system/), so the device of / leads there; with patches
- * or add-ons / is an overlay without a disk, and /data, which lives in the same install folder, tells it.
+ * or add-ons / is an overlay without a disk, and /data, which lives in the same install folder, tells it. The live
+ * session with add-ons from its stick has /data in RAM: the loop device of its system.img tells it then.
  */
 #pragma once
 #include <stddef.h>

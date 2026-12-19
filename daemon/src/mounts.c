@@ -1,5 +1,6 @@
 #include "mounts.h"
 
+#include <dirent.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,15 +71,39 @@ static const struct mount *find_mount_at(const struct mount_table *t, const char
 	return found;
 }
 
+/* The loop device of the live system's image: its file (sysfs loop/backing_file) ends in /system.img. */
+static int find_system_loop(const struct sys_env *env, unsigned *major, unsigned *minor)
+{
+	char dir[PATH_MAX], path[PATH_MAX * 2], file[PATH_MAX], dev[32];
+	static const char SUFFIX[] = "/system.img";
+	int found = -1;
+	snprintf(dir, sizeof dir, "%s/block", env->sysfs);
+	DIR *d = opendir(dir);
+	for (struct dirent *e; d && found && (e = readdir(d));) {
+		if (strncmp(e->d_name, "loop", 4))
+			continue;
+		snprintf(path, sizeof path, "%s/%s/loop/backing_file", dir, e->d_name);
+		size_t len = read_text(path, file, sizeof file) ? 0 : strlen(file);
+		snprintf(path, sizeof path, "%s/%s/dev", dir, e->d_name);
+		if (len >= sizeof SUFFIX - 1 && !strcmp(file + len - (sizeof SUFFIX - 1), SUFFIX) &&
+		    !read_text(path, dev, sizeof dev) && sscanf(dev, "%u:%u", major, minor) == 2 && *major == LOOP_MAJOR)
+			found = 0;
+	}
+	if (d)
+		closedir(d);
+	return found;
+}
+
 int find_install_partition(const struct sys_env *env, const struct sys_ops *ops, const struct mount_table *t,
 			   char *out, size_t cap)
 {
 	const struct mount *root = find_mount_at(t, "/");
 	const struct mount *data = find_mount_at(t, "/data");
 	const struct mount *m = root && root->major ? root : data;
-	if (!m || !m->major)
+	unsigned major = m ? m->major : 0, minor = m ? m->minor : 0;
+	/* The live session with add-ons from its stick: / is an overlay and /data is RAM, neither has a disk. */
+	if (!major && find_system_loop(env, &major, &minor))
 		return -1;
-	unsigned major = m->major, minor = m->minor;
 	char loop[32];
 	snprintf(loop, sizeof loop, "loop%u", minor);
 	if (major == LOOP_MAJOR && ops->find_loop_backing(env, loop, &major, &minor))
